@@ -1,0 +1,159 @@
+name: sge-0491-erp-crm
+
+services:
+  # ============================================================================
+  # FASE INTRODUCTORIA: DOLIBARR ERP/CRM + MARIADB (Perfil: "dolibarr")
+  # ============================================================================
+  dolibarr-db:
+    image: mariadb:11
+    container_name: sge_dolibarr_mariadb
+    restart: unless-stopped
+    profiles:
+      - dolibarr
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DOLIBARR_DB_ROOT_PASSWORD:-root_doli_dev}
+      MYSQL_DATABASE: ${DOLIBARR_DB_NAME:-dolidb}
+      MYSQL_USER: ${DOLIBARR_DB_USER:-dolidbuser}
+      MYSQL_PASSWORD: ${DOLIBARR_DB_PASSWORD:-dolidbpass}
+    ports:
+      - "${DOLIBARR_DB_PORT:-3306}:3306"
+    volumes:
+      - dolibarr-db-data:/var/lib/mysql
+    networks:
+      - sge-net
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  dolibarr:
+    image: dolibarr/dolibarr:latest
+    container_name: sge_dolibarr
+    restart: unless-stopped
+    profiles:
+      - dolibarr
+    depends_on:
+      dolibarr-db:
+        condition: service_healthy
+    environment:
+      DOLI_DB_TYPE: mysqli
+      DOLI_DB_HOST: dolibarr-db
+      DOLI_DB_PORT: 3306
+      DOLI_DB_NAME: ${DOLIBARR_DB_NAME:-dolidb}
+      DOLI_DB_USER: ${DOLIBARR_DB_USER:-dolidbuser}
+      DOLI_DB_PASSWORD: ${DOLIBARR_DB_PASSWORD:-dolidbpass}
+      DOLI_ADMIN_LOGIN: ${DOLIBARR_ADMIN_LOGIN:-admin}
+      DOLI_ADMIN_PASSWORD: ${DOLIBARR_ADMIN_PASSWORD:-admin_doli_sge}
+      DOLI_URL_ROOT: http://localhost:${DOLIBARR_PORT:-8080}
+      DOLI_INSTALL_AUTO: 1
+      DOLI_PROD: 0
+      PHP_INI_DATE_TIMEZONE: Europe/Madrid
+    ports:
+      - "${DOLIBARR_PORT:-8080}:80"
+    volumes:
+      - dolibarr-docs:/var/www/documents
+      - dolibarr-custom:/var/www/html/custom
+    networks:
+      - sge-net
+
+  # ============================================================================
+  # STACK PRINCIPAL: ODOO 18.0 + POSTGRESQL 16 + PGADMIN 4 (UD01 a UD05)
+  # ============================================================================
+  db:
+    image: postgres:16-alpine
+    container_name: sge_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER:-odoo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-odoo_dev_pass}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - odoo-db-data:/var/lib/postgresql/data/pgdata
+    networks:
+      - sge-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-odoo} -d ${POSTGRES_DB:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: sge_pgadmin
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@sge.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin1234}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+    networks:
+      - sge-net
+
+  odoo:
+    image: odoo:18.0
+    container_name: sge_odoo
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HOST: db
+      PORT: 5432
+      USER: ${POSTGRES_USER:-odoo}
+      PASSWORD: ${POSTGRES_PASSWORD:-odoo_dev_pass}
+    ports:
+      - "${ODOO_PORT:-8069}:8069"         # Web UI + API XML-RPC / JSON-RPC
+      - "${ODOO_GEVENT_PORT:-8072}:8072"  # Longpolling / WebSockets
+    volumes:
+      - odoo-web-data:/var/lib/odoo
+      - ./ud02-despliegue/config:/etc/odoo
+      - ./ud05-modulo-custom/addons:/mnt/extra-addons
+    networks:
+      - sge-net
+    # Descomentar en UD05 para recarga en caliente de Python/XML/QWeb:
+    # command: ["odoo", "--dev=reload,qweb,werkzeug,xml"]
+
+  # ============================================================================
+  # UTILIDADES: MAILPIT SMTP DE PRUEBAS (Perfil: "tools")
+  # ============================================================================
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: sge_mailpit
+    restart: unless-stopped
+    profiles:
+      - tools
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+    networks:
+      - sge-net
+
+volumes:
+  dolibarr-db-data:
+    name: sge_dolibarr_db_data
+  dolibarr-docs:
+    name: sge_dolibarr_docs
+  dolibarr-custom:
+    name: sge_dolibarr_custom
+  odoo-db-data:
+    name: sge_odoo_db_data
+  odoo-web-data:
+    name: sge_odoo_web_data
+  pgadmin-data:
+    name: sge_pgadmin_data
+
+networks:
+  sge-net:
+    driver: bridge
