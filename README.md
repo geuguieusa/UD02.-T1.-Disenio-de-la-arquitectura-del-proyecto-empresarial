@@ -5,6 +5,8 @@ He desplegado **Odoo Community 18.0** con **PostgreSQL 16** y **pgAdmin 4** en l
 
 * **Utiliza** Windows 11 con Docker Desktop (`29.7.2`) y Docker Compose (`v5.3.1`).
 * **Sus puertos son:** `8069` (web Odoo), `8072` (gevent), `5432` (PostgreSQL) y `5050` (pgAdmin).
+* **Hardware mínimo:** Procesador de 2 núcleos [x86_64 o ARM64], 4 GB de RAM para Docker y 10 GB de espacio libre en el disco.
+- **Sistema operativo:** Windows 11 o 10.
 
 ![Versiones de Docker y Docker Compose](SGE/img/Captura%20de%20pantalla%202026-12-09%20141843.png)
 
@@ -21,6 +23,31 @@ Los contenedores están conectados en una red interna aislada y usan volúmenes 
 * **Servidor Odoo (`ud02-despliegue/config/odoo.conf`):** Configuré `addons_path` para cargar módulos propios, `data_dir` para el *filestore*, `admin_passwd` como clave maestra y `list_db = True` para gestionar bases de datos en local.
 
   ![Archivo de configuración odoo.conf](SGE/img/Captura%20de%20pantalla%202026-12-09%20142335.png)
+
+ El despliegue orquesta tres servicios conectados a través de una red bridge interna aislada:
+- **`odoo`:** Servidor de aplicaciones ERP/CRM en Python.
+- **`db`:** Motor de base de datos relacional PostgreSQL 16.
+- **`pgadmin`:** Interfaz web de administración para PostgreSQL.
+
+```text
+SGE/
+├── .env                    | Variables de entorno reales (excluido en Git)
+├── .env.example            | Plantilla de variables de entorno
+├── .gitignore              | Reglas de exclusión de secretos y datos locales
+└── ud02-despliegue/
+    ├── docker-compose.yml  | Definición de servicios, redes y volúmenes
+    ├── addons/             | Directorio para módulos personalizados
+    └── config/
+        └── odoo.conf       | Parámetros de configuración del servidor Odoo
+```
+
+| Variable | Propósito | Valor de ejemplo | Obligatoria |
+| :--- | :--- | :--- | :---: |
+| `POSTGRES_USER` | Usuario administrador de PostgreSQL | `odoo` | Sí |
+| `POSTGRES_PASSWORD` | Contraseña de conexión a la BD | `odoo_secret_2026` | Sí |
+| `POSTGRES_DB` | Base de datos inicial por defecto | `postgres` | Sí |
+| `PGADMIN_EMAIL` | Correo de acceso a pgAdmin 4 | `admin@local.dev` | Sí |
+| `PGADMIN_PASSWORD` | Contraseña de acceso a pgAdmin 4 | `admin1234` | Sí |
 
 ---
 
@@ -77,7 +104,30 @@ Los contenedores están conectados en una red interna aislada y usan volúmenes 
 
 ---
 
-## 6. Errores resueltos
+## 6. Operación, respaldo y actualización
+
+* Para el **control del ciclo de vida:** `docker compose up -d` (arrancar), `docker compose stop` (parar), `docker compose restart odoo` (reiniciar el servicio ERP) y `docker compose down` (eliminar los contenedores manteniendo volúmenes).
+
+* Para la **copia de seguridad y restauración:**
+  * *Desde la web:* Desde `http://localhost:8069/web/database/manager` (o cerrando sesión desde las en el apartado de inicio de sesión en el apartado `Gestionar bases de datos`) mediante las opciones  de **Backup** (descargar el `.zip` me da el SQL + *filestore*) y **Restore**.
+
+![Opciones Backup](SGE/img/Captura%20de%20pantalla%202026-12-10%20133607.png)
+
+  * *Desde la terminal:*
+    `docker compose exec db pg_dump -U odoo -F c nombre_bd > backup.dump` (con el respaldo del volumen `sge_odoo_web_data`).
+
+* **Actualización de imágenes y módulos:**
+
+  1. Descargar nuevas versiones: `docker compose pull`
+
+  2. Recrear contenedores: `docker compose up -d`
+
+  3. Actualizar un módulo específico:
+     `docker compose exec odoo odoo -u nombre_modulo -d nombre_bd --stop-after-init`
+
+---
+
+## 7. Errores resueltos
 
 * **Gestión de `.env`:** Al inicio había dos archivos `.env` y Docker no cargaba las variables correctamente. Como **solución**, eliminé el archivo erróneo, copié `.env.example` y lo puse como `.env` (dejándolo fuera del repo con `.gitignore`) y recreé los contenedores.
 
