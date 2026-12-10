@@ -1,17 +1,17 @@
 # Despliegue del Entorno ERP-CRM (Odoo 18 + PostgreSQL)
 
 ## 1. Visión general y prerrequisitos
-He desplegado **Odoo Community 18.0** con **PostgreSQL 16** y **pgAdmin 4** con una arquitectura cliente/servidor en local.
+He desplegado **Odoo Community 18.0** con **PostgreSQL 16** y **pgAdmin 4** en local.
 
-* **Sistema y motor:** Windows 11 con Docker Desktop (`29.7.2`) y Docker Compose (`v5.3.1`).
-* **Puertos libres necesarios:** `8069` (web Odoo), `8072` (gevent), `5432` (PostgreSQL) y `5050` (pgAdmin).
+* **Utiliza** Windows 11 con Docker Desktop (`29.7.2`) y Docker Compose (`v5.3.1`).
+* **Sus puertos son:** `8069` (web Odoo), `8072` (gevent), `5432` (PostgreSQL) y `5050` (pgAdmin).
 
 ![Versiones de Docker y Docker Compose](SGE/img/Captura%20de%20pantalla%202026-12-09%20141843.png)
 
 ---
 
 ## 2. Arquitectura, estructura y configuración
-El stack levanta los contenedores conectados en una red interna aislada y usa volúmenes persistentes (`sge_odoo_web_data`, `sge_odoo_db_data`, `sge_pgadmin_data`) para no perder datos al reiniciar.
+Los contenedores están conectados en una red interna aislada y usan volúmenes persistentes (`sge_odoo_web_data`, `sge_odoo_db_data`, `sge_pgadmin_data`) para no perder los datos al reiniciar.
 
 ![Estructura de directorios del proyecto](SGE/img/Captura%20de%20pantalla%202026-12-09%20142043.png)
 
@@ -26,9 +26,9 @@ El stack levanta los contenedores conectados en una red interna aislada y usa vo
 
 ## 3. Proceso de despliegue
 
-1. **Clonación y preparación:** Al clonar el repositorio, accedí al directorio del proyecto `SGE` y creé el archivo `.env` a partir de `.env.example` para definir las credenciales locales sin comprometer la seguridad en Git.
+1. Al clonar el repositorio, me metí al directorio del proyecto `SGE` y creé el archivo `.env` a partir de `.env.example` para escribir las credenciales locales sin comprometer la seguridad en Git.
 
-2. **Levantamiento de servicios:** Ejecuté `docker compose up -d` para descargar las imágenes y arrancar los contenedores de Odoo, PostgreSQL y pgAdmin en segundo plano.
+2. Escribi en la terminal `docker compose up -d` para descargar las imágenes e iniciar los contenedores de Odoo, PostgreSQL y pgAdmin en segundo plano.
 
    ![Ejecución de docker compose up -d](SGE/img/Captura%20de%20pantalla%202026-12-09%20135504.png)
 
@@ -36,7 +36,7 @@ El stack levanta los contenedores conectados en una red interna aislada y usa vo
 
    ![Estado del stack en Docker Desktop](SGE/img/Captura%20de%20pantalla%202026-12-09%20135652.png)
 
-3. **Creación de la base de datos e inicio de sesión:** Miré los puertos y vi que se generó el `8069`. A partir de ahí puse en el navegador la URL `http://localhost:8069`, creé la BD configurando el idioma en español de España y verifiqué el acceso al panel de aplicaciones.
+3. Miré los puertos y vi que se generaron `8069`, y a partir de ahí escribí en el navegador `http://localhost:8069`, creé la BD configurando el idioma en español de España y verifiqué el acceso al panel de aplicaciones.
 
    ![Formulario de creación de base de datos](SGE/img/Captura%20de%20pantalla%202026-12-09%20140554.png)
 
@@ -44,7 +44,7 @@ El stack levanta los contenedores conectados en una red interna aislada y usa vo
 
    ![Panel principal de aplicaciones de Odoo](SGE/img/Captura%20de%20pantalla%202026-12-09%20140642.png)
 
-4. **Activación de módulos base:** Desde el menú de aplicaciones activé los módulos principales del ERP-CRM: **Ventas**, **Compra**, **Inventario** y **Facturación / Contabilidad**.
+4. Desde el menú de aplicaciones activé los módulos principales: **Ventas**, **Compra**, **Inventario** y **Facturación / Contabilidad**.
 
    ![Módulo Ventas](SGE/img/Captura%20de%20pantalla%202026-12-09%20142431.png)
 
@@ -57,11 +57,11 @@ El stack levanta los contenedores conectados en una red interna aislada y usa vo
 ---
 
 ## 4. Verificación y pruebas de humo
-* **Logs y contenedores:** Comprobé con `docker compose logs --tail=20 odoo` que el servidor arranca  en el puerto `8069` sin errores de conexión con PostgreSQL.
+* Comprobé con `docker compose logs --tail=20 odoo` que el servidor inicia  en el puerto `8069` sin errores con PostgreSQL.
 
   ![Logs de arranque del contenedor Odoo](SGE/img/Captura%20de%20pantalla%202026-12-09%20143021.png)
 
-* **Prueba funcional en CRM:** Entré en el módulo de **CRM**, creé un nuevo flujo/oportunidad de prueba (`Ejemplo SL`) y verifiqué que se guarda correctamente en la base de datos.
+* Entré en el módulo de **CRM**, creé un nuevo flujo/oportunidad de prueba (`Ejemplo SL`) y comprobé que se guarda correctamente en la base de datos.
 
   ![Creación de oportunidad de prueba en CRM](SGE/img/Captura%20de%20pantalla%202026-12-09%20143159.png)
 
@@ -70,8 +70,10 @@ El stack levanta los contenedores conectados en una red interna aislada y usa vo
 ---
 
 ## 5. Seguridad y operación básica
-* **Seguridad:** El archivo `.env` está excluido en `.gitignore` para no subir credenciales a GitHub y la `admin_passwd` se cifra al arrancar. En producción se desactivaría el gestor web (`list_db = False`) y se usaría un proxy inverso con HTTPS.
-* **Operación y backups:** Para parar o reiniciar el entorno uso `docker compose stop`, `docker compose restart odoo` o `docker compose down`. Las copias de seguridad completas (base de datos SQL + *filestore*) se realizan desde `http://localhost:8069/web/database/manager` (opción **Backup**).
+
+* **Seguridad:** El archivo `.env` está excluido en `.gitignore` para no subir sus credenciales en GitHub y `admin_passwd` se cifra al arrancar, cuando se inicie lo desactiva el gestor web (`list_db = False`).
+  
+* Para parar o reiniciar el entorno uso `docker compose stop`, `docker compose restart odoo` o `docker compose down`. Las copias de seguridad se crean en `http://localhost:8069/web/database/manager`.
 
 ---
 
